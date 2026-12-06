@@ -440,13 +440,17 @@ class TestPackagingAndFederationBundle(unittest.TestCase):
         self.assertIn("P115BatchShare", pkg)
         meta = pkg["P115BatchShare"]
         self.assertTrue(meta["release"])
-        self.assertEqual(meta["version"], "1.0.0")
-        self.assertIn("v1.0.0", meta["history"])
+        self.assertEqual(meta["version"], "1.0.1")
+        self.assertIn("v1.0.1", meta["history"])
 
         init_src = (PLUGIN_DIR / "__init__.py").read_text(encoding="utf-8")
         self.assertIn('class P115BatchShare(_PluginBase):', init_src)
-        self.assertIn('plugin_version = "1.0.0"', init_src)
+        self.assertIn('plugin_version = "1.0.1"', init_src)
         self.assertIn('return "vue", "dist/assets"', init_src)
+        self.assertNotIn("from __future__ import annotations", init_src)
+
+        models_src = (PLUGIN_DIR / "schemas" / "models.py").read_text(encoding="utf-8")
+        self.assertNotIn("from __future__ import annotations", models_src)
 
     def test_federation_bundle_and_css_isolation(self) -> None:
         assets_dir = PLUGIN_DIR / "dist" / "assets"

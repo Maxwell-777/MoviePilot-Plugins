@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 from typing import Any, Dict, List, Optional, Tuple
 
 from app import schemas
@@ -42,7 +40,7 @@ class P115BatchShare(_PluginBase):
         "永久带密码分享，逐条推送通知并在全部完成后合并汇总发送。"
     )
     plugin_icon = "https://raw.githubusercontent.com/DDSRem-Dev/MoviePilot-Plugins/main/icons/P115StrmHelper_A.png"
-    plugin_version = "1.0.0"
+    plugin_version = "1.0.1"
     plugin_author = "Maxwell-777"
     author_url = "https://github.com/Maxwell-777"
     plugin_config_prefix = "p115batchshare_"
