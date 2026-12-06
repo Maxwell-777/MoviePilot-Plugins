@@ -125,7 +125,7 @@
           <div>
             <div class="text-subtitle-1 font-weight-medium">待分享的 115 网盘文件夹</div>
             <div class="text-caption text-medium-emphasis">
-              将对以下每个选中目录内的直接子资源逐个创建永久分享（例如选中 <code>/影视/电视剧/港剧</code>，其下有 3 个剧集目录则分享 3 次）
+              将对以下每个选中目录内的直接子资源逐个创建永久分享（例如选中 <code>/Media/Shows</code>，其下有 3 个剧集目录则分享 3 次）
             </div>
           </div>
           <v-btn
@@ -146,7 +146,7 @@
             density="compact"
             variant="outlined"
             hide-details
-            placeholder="也可手动输入网盘目录路径，例如 /影视/电视剧/港剧"
+            placeholder="也可手动输入网盘目录路径，例如 /Media/Shows"
             @keyup.enter="addManualPath"
           />
           <v-btn variant="tonal" size="small" prepend-icon="mdi-plus" @click="addManualPath">

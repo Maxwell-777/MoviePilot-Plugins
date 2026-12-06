@@ -172,7 +172,7 @@ class TestCookieProvider(unittest.TestCase):
 
 class TestP115Api(unittest.TestCase):
     def test_helpers(self) -> None:
-        self.assertEqual(normalize_cloud_path("影视/电视剧/港剧/"), "/影视/电视剧/港剧")
+        self.assertEqual(normalize_cloud_path("Media/Shows/"), "/Media/Shows")
         self.assertEqual(normalize_cloud_path("/"), "/")
         self.assertEqual(validate_custom_password(" ab12 "), "ab12")
         self.assertEqual(validate_custom_password(""), "")
@@ -243,12 +243,12 @@ class TestP115Api(unittest.TestCase):
 
 class TestBatchShareRunner(unittest.TestCase):
     def _build_three_media_folders_client(self, **kwargs: Any) -> FakeP115Client:
-        dir_map = {"/影视/电视剧/港剧": "900"}
+        dir_map = {"/Media/Shows": "900"}
         files_map = {
             "900": [
-                {"cid": "901", "pid": "900", "n": "回到未嫁时 (1990) [tmdbid=109414]"},
-                {"cid": "902", "pid": "900", "n": "开庭 (2026) [tmdbid=309663]"},
-                {"cid": "903", "pid": "900", "n": "齐天大圣孙悟空 (2002) [tmdbid=21058]"},
+                {"cid": "901", "pid": "900", "n": "Example Show A (2024) [tmdbid=10001]"},
+                {"cid": "902", "pid": "900", "n": "Example Show B (2025) [tmdbid=10002]"},
+                {"cid": "903", "pid": "900", "n": "Example Show C (2026) [tmdbid=10003]"},
                 {"fid": "999", "cid": "900", "n": "readme.txt", "s": 128},
             ]
         }
@@ -277,7 +277,7 @@ class TestBatchShareRunner(unittest.TestCase):
         # 间隔设为 0.0005 分钟 (~0.03s)，验证 3 个资源间等待 2 次且第 3 个不空等
         ok, _ = runner.start(
             {
-                "target_paths": ["/影视/电视剧/港剧"],
+                "target_paths": ["/Media/Shows"],
                 "interval_minutes": 0.0005,
                 "custom_password": "",
                 "include_files": False,
@@ -304,18 +304,18 @@ class TestBatchShareRunner(unittest.TestCase):
         # 3 条单条通知 + 1 条合并汇总通知 = 4 条
         self.assertEqual(len(notifications), 4)
         self.assertIn("(1/3)", notifications[0]["title"])
-        self.assertIn("回到未嫁时", notifications[0]["text"])
+        self.assertIn("Example Show A", notifications[0]["text"])
         self.assertIn("(2/3)", notifications[1]["title"])
         self.assertIn("(3/3)", notifications[2]["title"])
         self.assertIn("全部分享完成汇总", notifications[3]["title"])
-        self.assertIn("回到未嫁时", notifications[3]["text"])
-        self.assertIn("开庭", notifications[3]["text"])
-        self.assertIn("齐天大圣孙悟空", notifications[3]["text"])
+        self.assertIn("Example Show A", notifications[3]["text"])
+        self.assertIn("Example Show B", notifications[3]["text"])
+        self.assertIn("Example Show C", notifications[3]["text"])
 
         # 第二次运行开启 skip_shared=True，应全部跳过且不再调用 115 分享接口
         ok2, _ = runner.start(
             {
-                "target_paths": ["/影视/电视剧/港剧"],
+                "target_paths": ["/Media/Shows"],
                 "interval_minutes": 3,
                 "skip_shared": True,
                 "notify_each": True,
@@ -354,7 +354,7 @@ class TestBatchShareRunner(unittest.TestCase):
         # 使用 3 分钟真实间隔，验证第 1 个分享完进入等待后可被立即打断
         runner.start(
             {
-                "target_paths": ["/影视/电视剧/港剧"],
+                "target_paths": ["/Media/Shows"],
                 "interval_minutes": 3.0,
                 "skip_shared": True,
                 "notify_each": True,
@@ -401,7 +401,7 @@ class TestBatchShareRunner(unittest.TestCase):
 
         runner.start(
             {
-                "target_paths": ["/影视/电视剧/港剧"],
+                "target_paths": ["/Media/Shows"],
                 "interval_minutes": 0.0,
                 "skip_shared": True,
                 "notify_each": True,
@@ -421,7 +421,7 @@ class TestBatchShareRunner(unittest.TestCase):
         records = [
             {
                 "name": f"测试媒体文件夹_{i:02d}",
-                "parent_path": "/影视/电视剧/港剧",
+                "parent_path": "/Media/Shows",
                 "share_url": f"https://115cdn.com/s/code{i:04d}?password=ab12",
                 "receive_code": "ab12",
             }
