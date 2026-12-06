@@ -1,0 +1,16 @@
+{
+  "P115BatchShare": {
+    "name": "115网盘批量分享",
+    "description": "复用 115网盘STRM助手 Cookie，按可配置间隔逐个为选中网盘文件夹下的资源创建永久带密码分享，逐条推送通知并在全部完成后汇总发送。",
+    "labels": "云盘",
+    "version": "1.0.0",
+    "release": true,
+    "icon": "https://raw.githubusercontent.com/DDSRem-Dev/MoviePilot-Plugins/main/icons/P115StrmHelper_A.png",
+    "author": "Maxwell-777",
+    "level": 1,
+    "system_version": ">=3.2.3",
+    "history": {
+      "v1.0.0": "首次发布：支持 MoviePilot v3、自动复用 P115StrmHelper Cookie、可视化 115 目录选择、永久带密码分享、可配置分享间隔、跳过已分享断点续传及逐条/汇总双通知。"
+    }
+  }
+}
