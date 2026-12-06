@@ -1,6 +1,5 @@
 from typing import Any, Dict, List, Optional, Tuple
 
-from app import schemas
 from app.schemas.types import MessageType
 from app.sdk.logging import logger
 from app.sdk.plugin import _PluginBase
@@ -19,12 +18,10 @@ from .core import (
 from .schemas import (
     BrowseDirData,
     BrowseDirItem,
-    ClearHistoryRequest,
     CookieStatusData,
     HistoryData,
     PluginConfigModel,
     ShareRecord,
-    StartTaskRequest,
     StrmInstanceOption,
     TaskProgressData,
 )
@@ -40,7 +37,7 @@ class P115BatchShare(_PluginBase):
         "永久带密码分享，逐条推送通知并在全部完成后合并汇总发送。"
     )
     plugin_icon = "https://raw.githubusercontent.com/DDSRem-Dev/MoviePilot-Plugins/main/icons/P115StrmHelper_A.png"
-    plugin_version = "1.0.1"
+    plugin_version = "1.0.2"
     plugin_author = "Maxwell-777"
     author_url = "https://github.com/Maxwell-777"
     plugin_config_prefix = "p115batchshare_"
@@ -54,13 +51,20 @@ class P115BatchShare(_PluginBase):
         if config:
             self._apply_config(config)
 
+    @staticmethod
+    def _ok(data: Any = None, message: str = "") -> Dict[str, Any]:
+        return {"success": True, "message": message, "data": data}
+
+    @staticmethod
+    def _fail(message: Any, data: Any = None) -> Dict[str, Any]:
+        return {"success": False, "message": str(message), "data": data}
+
     def _apply_config(self, config: Optional[Dict[str, Any]]) -> Dict[str, Any]:
         merged = PluginConfigModel().model_dump(mode="json")
         if isinstance(config, dict):
             for key, value in config.items():
                 if key in merged and value is not None:
                     merged[key] = value
-        # 规范化选中的目录路径
         raw_paths = merged.get("target_paths") or []
         if isinstance(raw_paths, str):
             raw_paths = [line.strip() for line in raw_paths.splitlines() if line.strip()]
@@ -128,7 +132,7 @@ class P115BatchShare(_PluginBase):
         return bool(self._config.get("enabled", True))
 
     @staticmethod
-    def get_render_mode() -> Tuple[str, Optional[str]]:
+    def get_render_mode() -> Tuple[str, str]:
         return "vue", "dist/assets"
 
     @staticmethod
@@ -138,11 +142,11 @@ class P115BatchShare(_PluginBase):
     def get_service(self) -> List[Dict[str, Any]]:
         return []
 
-    def get_form(self) -> Tuple[Optional[List[Dict[str, Any]]], Dict[str, Any]]:
-        return None, dict(self._config)
+    def get_form(self) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+        return [], dict(self._config)
 
-    def get_page(self) -> Optional[List[Dict[str, Any]]]:
-        return None
+    def get_page(self) -> List[Dict[str, Any]]:
+        return []
 
     def stop_service(self) -> None:
         if self._runner is not None and self._runner.is_running():
@@ -169,7 +173,14 @@ class P115BatchShare(_PluginBase):
                 "endpoint": self.get_cookie_status_api,
                 "methods": ["GET"],
                 "auth": "bear",
-                "summary": "检查 115 Cookie 复用状态",
+                "summary": "检查 115 Cookie 复用状态 (GET)",
+            },
+            {
+                "path": "/cookie_status",
+                "endpoint": self.post_cookie_status_api,
+                "methods": ["POST"],
+                "auth": "bear",
+                "summary": "检查 115 Cookie 复用状态 (POST)",
             },
             {
                 "path": "/browse_dir",
@@ -222,29 +233,30 @@ class P115BatchShare(_PluginBase):
             },
         ]
 
-    # -------------------- API 端点实现 --------------------
+    # -------------------- API 端点实现（纯 Dict[str, Any] 签名，兼容 MP v3 动态路由） --------------------
 
-    def get_config_api(self) -> schemas.Response:
+    def get_config_api(self) -> Dict[str, Any]:
         stored = self.get_config()
         if isinstance(stored, dict):
             self._apply_config(stored)
-        return schemas.Response(success=True, data=dict(self._config))
+        return self._ok(dict(self._config))
 
-    def update_config_api(self, payload: PluginConfigModel) -> schemas.Response:
+    def update_config_api(self, payload: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        data = payload if isinstance(payload, dict) else {}
         try:
-            validate_custom_password(payload.custom_password)
-        except ValueError as exc:
-            return schemas.Response(success=False, message=str(exc))
+            validate_custom_password(str(data.get("custom_password") or ""))
+            updated = self._apply_config(data)
+        except Exception as exc:
+            return self._fail(str(exc))
 
-        updated = self._apply_config(payload.model_dump(mode="json"))
         self.update_config(updated)
-        return schemas.Response(success=True, message="配置已保存", data=updated)
+        return self._ok(updated, "配置已保存")
 
-    def get_cookie_status_api(
+    def _check_cookie_status(
         self,
         strm_plugin_id: Optional[str] = None,
         manual_cookies: Optional[str] = None,
-    ) -> schemas.Response:
+    ) -> Dict[str, Any]:
         instances = [StrmInstanceOption(**item) for item in list_strm_instances(self)]
         resolution = resolve_cookies(
             plugin=self,
@@ -269,7 +281,7 @@ class P115BatchShare(_PluginBase):
                 message="请先在「115网盘STRM助手」配置 Cookie，或在下方填写备用 Cookie",
                 strm_instances=instances,
             )
-            return schemas.Response(success=True, data=status_data.model_dump(mode="json"))
+            return self._ok(status_data.model_dump(mode="json"))
 
         try:
             client = P115ShareClient(resolution.cookies)
@@ -293,14 +305,32 @@ class P115BatchShare(_PluginBase):
                 message=f"校验 Cookie 失败：{exc}",
                 strm_instances=instances,
             )
-        return schemas.Response(success=True, data=status_data.model_dump(mode="json"))
+        return self._ok(status_data.model_dump(mode="json"))
 
-    def browse_dir_api(self, path: str = "/") -> schemas.Response:
+    def get_cookie_status_api(
+        self,
+        strm_plugin_id: Optional[str] = None,
+        manual_cookies: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        return self._check_cookie_status(
+            strm_plugin_id=strm_plugin_id,
+            manual_cookies=manual_cookies,
+        )
+
+    def post_cookie_status_api(
+        self, payload: Optional[Dict[str, Any]] = None
+    ) -> Dict[str, Any]:
+        body = payload if isinstance(payload, dict) else {}
+        return self._check_cookie_status(
+            strm_plugin_id=body.get("strm_plugin_id"),
+            manual_cookies=body.get("manual_cookies"),
+        )
+
+    def browse_dir_api(self, path: str = "/") -> Dict[str, Any]:
         resolution = self._resolve_active_cookies()
         if not resolution.available:
-            return schemas.Response(
-                success=False,
-                message="未获取到 115 Cookie，请先在 115网盘STRM助手 中配置或填写备用 Cookie",
+            return self._fail(
+                "未获取到 115 Cookie，请先在 115网盘STRM助手 中配置或填写备用 Cookie"
             )
         try:
             client = P115ShareClient(resolution.cookies)
@@ -325,46 +355,45 @@ class P115BatchShare(_PluginBase):
                 subdir_count=listing["subdir_count"],
                 file_count=listing["file_count"],
             )
-            return schemas.Response(success=True, data=data.model_dump(mode="json"))
+            return self._ok(data.model_dump(mode="json"))
         except P115AuthError as exc:
-            return schemas.Response(success=False, message=f"115 认证失效：{exc}")
+            return self._fail(f"115 认证失效：{exc}")
         except Exception as exc:
-            return schemas.Response(success=False, message=f"浏览目录失败：{exc}")
+            return self._fail(f"浏览目录失败：{exc}")
 
-    def get_task_status_api(self) -> schemas.Response:
+    def get_task_status_api(self) -> Dict[str, Any]:
         progress = self._ensure_runner().get_progress()
         model = TaskProgressData(**progress)
-        return schemas.Response(success=True, data=model.model_dump(mode="json"))
+        return self._ok(model.model_dump(mode="json"))
 
-    def start_task_api(self, payload: Optional[StartTaskRequest] = None) -> schemas.Response:
+    def start_task_api(self, payload: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         if not self.get_state():
-            return schemas.Response(success=False, message="插件尚未启用，请先在配置中启用插件")
+            return self._fail("插件尚未启用，请先在配置中启用插件")
         run_cfg = dict(self._config)
-        if payload is not None:
-            if payload.target_paths is not None:
-                run_cfg["target_paths"] = payload.target_paths
-            if payload.skip_shared is not None:
-                run_cfg["skip_shared"] = payload.skip_shared
+        if isinstance(payload, dict):
+            if payload.get("target_paths") is not None:
+                run_cfg["target_paths"] = payload["target_paths"]
+            if payload.get("skip_shared") is not None:
+                run_cfg["skip_shared"] = bool(payload["skip_shared"])
 
         ok, msg = self._ensure_runner().start(run_cfg)
-        return schemas.Response(
-            success=ok,
-            message=msg,
-            data=self._ensure_runner().get_progress(),
-        )
+        return {
+            "success": ok,
+            "message": msg,
+            "data": self._ensure_runner().get_progress(),
+        }
 
-    def stop_task_api(self) -> schemas.Response:
+    def stop_task_api(self) -> Dict[str, Any]:
         ok, msg = self._ensure_runner().stop(wait=False)
-        return schemas.Response(
-            success=ok,
-            message=msg,
-            data=self._ensure_runner().get_progress(),
-        )
+        return {
+            "success": ok,
+            "message": msg,
+            "data": self._ensure_runner().get_progress(),
+        }
 
-    def get_history_api(self) -> schemas.Response:
+    def get_history_api(self) -> Dict[str, Any]:
         history = self._load_history()
         records_raw = list(history.values())
-        # 按分享时间倒序展示
         records_raw.sort(key=lambda r: str(r.get("shared_at") or ""), reverse=True)
         records = [ShareRecord(**r) for r in records_raw]
         data = HistoryData(
@@ -372,29 +401,28 @@ class P115BatchShare(_PluginBase):
             records=records,
             summary_text=build_copyable_summary_text(records_raw),
         )
-        return schemas.Response(success=True, data=data.model_dump(mode="json"))
+        return self._ok(data.model_dump(mode="json"))
 
     def clear_history_api(
-        self, payload: Optional[ClearHistoryRequest] = None
-    ) -> schemas.Response:
+        self, payload: Optional[Dict[str, Any]] = None
+    ) -> Dict[str, Any]:
         history = self._load_history()
-        if payload is not None and payload.file_id:
-            removed = history.pop(str(payload.file_id), None)
+        file_id = payload.get("file_id") if isinstance(payload, dict) else None
+        if file_id:
+            removed = history.pop(str(file_id), None)
             self._save_history(history)
             if removed:
-                return schemas.Response(
-                    success=True, message=f"已移除「{removed.get('name', '')}」的分享记录"
-                )
-            return schemas.Response(success=False, message="未找到对应记录")
+                return self._ok(message=f"已移除「{removed.get('name', '')}」的分享记录")
+            return self._fail("未找到对应记录")
 
         self._save_history({})
-        return schemas.Response(success=True, message="已清空全部历史分享记录")
+        return self._ok(message="已清空全部历史分享记录")
 
-    def resend_summary_api(self) -> schemas.Response:
+    def resend_summary_api(self) -> Dict[str, Any]:
         history = self._load_history()
         records_raw = list(history.values())
         if not records_raw:
-            return schemas.Response(success=False, message="当前没有可汇总的历史分享记录")
+            return self._fail("当前没有可汇总的历史分享记录")
         prefix = str(self._config.get("notify_title_prefix") or "115网盘批量分享")
         chunks = format_summary_chunks(
             records=records_raw,
@@ -405,7 +433,6 @@ class P115BatchShare(_PluginBase):
         )
         for title, text in chunks:
             self._send_notification(title, text)
-        return schemas.Response(
-            success=True,
-            message=f"已通过 MoviePilot 通知发送 {len(records_raw)} 条分享链接汇总",
+        return self._ok(
+            message=f"已通过 MoviePilot 通知发送 {len(records_raw)} 条分享链接汇总"
         )

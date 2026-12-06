@@ -5,6 +5,7 @@
         <div class="d-flex align-center">
           <v-icon icon="mdi-share-variant-outline" color="primary" class="mr-2" />
           <span>115网盘批量分享配置</span>
+          <v-chip size="x-small" variant="tonal" color="primary" class="ml-2">v1.0.2</v-chip>
         </div>
         <div class="d-flex align-center ga-2">
           <v-btn
@@ -426,19 +427,25 @@ async function checkCookieStatus() {
   checkingCookie.value = true
   try {
     const base = getPluginApiBase(effectivePluginId.value)
-    const params = new URLSearchParams()
-    if (form.value.strm_plugin_id) {
-      params.set('strm_plugin_id', form.value.strm_plugin_id)
-    }
-    if (form.value.manual_cookies) {
-      params.set('manual_cookies', form.value.manual_cookies)
-    }
-    const raw = await props.api.get(`${base}/cookie_status?${params.toString()}`)
+    const raw = await props.api.post(
+      `${base}/cookie_status`,
+      {
+        strm_plugin_id: form.value.strm_plugin_id || 'P115StrmHelper',
+        manual_cookies: form.value.manual_cookies || '',
+      },
+      { feedback: 'silent' }
+    )
     const res = unwrapApiResponse(raw)
     if (res.success && res.data) {
       cookieStatus.value = res.data
+    } else {
+      cookieStatus.value.available = false
+      cookieStatus.value.valid = false
+      cookieStatus.value.message = res.message || '检测 Cookie 状态失败'
     }
   } catch (err) {
+    cookieStatus.value.available = false
+    cookieStatus.value.valid = false
     cookieStatus.value.message = err?.message || '检测 Cookie 状态失败'
   } finally {
     checkingCookie.value = false
@@ -458,19 +465,12 @@ async function saveConfig() {
       interval_minutes: Math.max(0, Number(form.value.interval_minutes) || 0),
       max_retries: Math.max(0, Math.min(5, Number(form.value.max_retries) || 0)),
     }
-    const base = getPluginApiBase(effectivePluginId.value)
-    const raw = await props.api.post(`${base}/config`, payload)
-    const res = unwrapApiResponse(raw)
-    if (res.success) {
-      form.value = { ...defaultForm(), ...(res.data || payload) }
-      emit('save', { ...form.value })
-      notifyToast('配置保存成功', 'success')
-      await checkCookieStatus()
-    } else {
-      notifyToast(res.message || '保存配置失败', 'error')
-    }
-  } catch (err) {
-    notifyToast(err?.message || '保存配置请求失败', 'error')
+    form.value = { ...defaultForm(), ...payload }
+    // 直接通过 MoviePilot v3 宿主原生的 PUT /api/v1/plugin/{id} 保存并重载配置
+    emit('save', { ...form.value })
+    setTimeout(() => {
+      checkCookieStatus().catch(() => {})
+    }, 600)
   } finally {
     saving.value = false
   }

@@ -440,14 +440,15 @@ class TestPackagingAndFederationBundle(unittest.TestCase):
         self.assertIn("P115BatchShare", pkg)
         meta = pkg["P115BatchShare"]
         self.assertTrue(meta["release"])
-        self.assertEqual(meta["version"], "1.0.1")
-        self.assertIn("v1.0.1", meta["history"])
+        self.assertEqual(meta["version"], "1.0.2")
+        self.assertIn("v1.0.2", meta["history"])
 
         init_src = (PLUGIN_DIR / "__init__.py").read_text(encoding="utf-8")
         self.assertIn('class P115BatchShare(_PluginBase):', init_src)
-        self.assertIn('plugin_version = "1.0.1"', init_src)
+        self.assertIn('plugin_version = "1.0.2"', init_src)
         self.assertIn('return "vue", "dist/assets"', init_src)
         self.assertNotIn("from __future__ import annotations", init_src)
+        self.assertNotIn("-> schemas.Response", init_src)
 
         models_src = (PLUGIN_DIR / "schemas" / "models.py").read_text(encoding="utf-8")
         self.assertNotIn("from __future__ import annotations", models_src)

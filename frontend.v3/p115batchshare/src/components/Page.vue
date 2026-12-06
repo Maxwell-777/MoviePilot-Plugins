@@ -6,6 +6,7 @@
         <div class="d-flex align-center ga-2">
           <v-icon icon="mdi-share-all-outline" color="primary" />
           <span>115网盘批量永久分享</span>
+          <v-chip size="x-small" variant="tonal" color="primary">v1.0.2</v-chip>
           <v-chip :color="statusMeta.color" size="small" variant="tonal">
             {{ statusMeta.label }}
           </v-chip>
